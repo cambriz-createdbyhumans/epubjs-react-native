@@ -321,8 +321,10 @@ export function View({
       setLocations(parsedEvent.locations);
       setKey(epubKey);
       setTotalLocations(totalLocations);
-      setCurrentLocation(currentLocation);
-      setProgress(progress);
+      if (currentLocation) {
+        setCurrentLocation(currentLocation);
+        setProgress(progress);
+      }
 
       if (waitForLocationsReady) {
         setIsRendering(false);
