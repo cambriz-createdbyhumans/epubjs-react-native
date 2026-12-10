@@ -767,9 +767,33 @@ export default `
           });
         })
         .then(function () {
+          var isFirstDisplaySettled = false;
+
+          function settleFirstDisplay() {
+            if (isFirstDisplaySettled) return false;
+            isFirstDisplaySettled = true;
+            rendition.off("displayerror", onFirstDisplayError);
+            return true;
+          }
+
+          function postFirstDisplayError(err) {
+            if (!settleFirstDisplay()) return;
+            reactNativeWebview.postMessage(JSON.stringify({
+              type: "onDisplayError",
+              reason: String(err)
+            }));
+          }
+
+          // A section that fails to load emits displayerror but never settles display()
+          function onFirstDisplayError(err) {
+            postFirstDisplayError(err);
+          }
+
+          rendition.on("displayerror", onFirstDisplayError);
           var displayed = rendition.display();
 
           displayed.then(function () {
+            if (!settleFirstDisplay()) return;
             var currentLocation = readCurrentLocation();
 
             reactNativeWebview.postMessage(JSON.stringify({
@@ -778,12 +802,7 @@ export default `
               currentLocation: currentLocation,
               progress: progressFromLocation(currentLocation),
             }));
-          }).catch(function (err) {
-            reactNativeWebview.postMessage(JSON.stringify({
-              type: "onDisplayError",
-              reason: String(err)
-            }));
-          });
+          }).catch(postFirstDisplayError);
 
           book
           .coverUrl()

@@ -233,13 +233,13 @@ export interface ReaderProps {
   /**
    * Called once book has been displayed
    * @params {number} totalLocations {@link number}
-   * @params {currentLocation} currentLocation {@link CurrentLocation}
+   * @params {currentLocation} currentLocation {@link CurrentLocation}, or null when a move during the first display left epub.js with no view to report
    * @params {number} progress {@link number}
    * @returns {void} void
    */
   onReady?: (
     totalLocations: number,
-    currentLocation: Location,
+    currentLocation: Location | null,
     progress: number
   ) => void;
   /**
