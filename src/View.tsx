@@ -264,6 +264,11 @@ export function View({
       const { reason } = parsedEvent;
       setIsRendering(false);
 
+      // A failed first display never posts onReady, but a later display can still succeed and must show saved highlights
+      if (initialAnnotations) {
+        setInitialAnnotations(initialAnnotations);
+      }
+
       return onDisplayError(reason);
     }
 

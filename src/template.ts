@@ -739,6 +739,16 @@ export default `
         }
       }
 
+      // epub.js rejects section loads with plain objects ({ message, status }) or an XHR ProgressEvent, not Errors
+      function describeDisplayError(error) {
+        if (!error) return "unknown";
+        if (error.message) {
+          return error.status ? error.status + ": " + String(error.message) : String(error.message);
+        }
+        if (error.type) return "network " + String(error.type);
+        return String(error);
+      }
+
       function progressFromLocation(location) {
         if (!location) return 0;
         try {
@@ -776,17 +786,17 @@ export default `
             return true;
           }
 
-          function postFirstDisplayError(err) {
+          function postFirstDisplayError(error) {
             if (!settleFirstDisplay()) return;
             reactNativeWebview.postMessage(JSON.stringify({
               type: "onDisplayError",
-              reason: String(err)
+              reason: describeDisplayError(error)
             }));
           }
 
           // A section that fails to load emits displayerror but never settles display()
-          function onFirstDisplayError(err) {
-            postFirstDisplayError(err);
+          function onFirstDisplayError(error) {
+            postFirstDisplayError(error);
           }
 
           rendition.on("displayerror", onFirstDisplayError);
