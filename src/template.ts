@@ -729,6 +729,43 @@ export default `
         });
       }
 
+      // A goToLocation during the first display() resolves it before any view exists, leaving currentLocation empty
+      function readCurrentLocation() {
+        try {
+          var location = rendition.currentLocation();
+          return location && location.start && location.start.cfi ? location : null;
+        } catch (error) {
+          return null;
+        }
+      }
+
+      var MAX_DISPLAY_ERROR_REASON_LENGTH = 200;
+
+      // epub.js rejects section loads with plain objects ({ message, status }) or an XHR ProgressEvent, not Errors
+      function describeDisplayError(error) {
+        var reason;
+        if (!error) {
+          reason = "unknown";
+        } else if (error.message) {
+          reason = typeof error.status === "number" ? error.status + ": " + String(error.message) : String(error.message);
+        } else if (error.type) {
+          reason = "network " + String(error.type);
+        } else {
+          reason = String(error);
+        }
+        // An HTTP rejection carries the whole responseText (often an HTML error page) as its message
+        return reason.length > MAX_DISPLAY_ERROR_REASON_LENGTH ? reason.slice(0, MAX_DISPLAY_ERROR_REASON_LENGTH) : reason;
+      }
+
+      function progressFromLocation(location) {
+        if (!location) return 0;
+        try {
+          return book.locations.percentageFromCfi(location.start.cfi);
+        } catch (error) {
+          return 0;
+        }
+      }
+
       book.ready
         .then(function () {
           if (initialLocations) {
@@ -736,29 +773,54 @@ export default `
           }
 
           book.locations.generate(1600).then(function () {
+            var currentLocation = readCurrentLocation();
             reactNativeWebview.postMessage(JSON.stringify({
               type: "onLocationsReady",
               epubKey: book.key(),
               locations: book.locations.save(),
               totalLocations: book.locations.total,
-              currentLocation: rendition.currentLocation(),
-              progress: book.locations.percentageFromCfi(rendition.currentLocation().start.cfi),
+              currentLocation: currentLocation,
+              progress: progressFromLocation(currentLocation),
             }));
           });
         })
         .then(function () {
+          var isFirstDisplaySettled = false;
+
+          function settleFirstDisplay() {
+            if (isFirstDisplaySettled) return false;
+            isFirstDisplaySettled = true;
+            rendition.off("displayerror", onFirstDisplayError);
+            return true;
+          }
+
+          function postFirstDisplayError(error) {
+            if (!settleFirstDisplay()) return;
+            reactNativeWebview.postMessage(JSON.stringify({
+              type: "onDisplayError",
+              reason: describeDisplayError(error)
+            }));
+          }
+
+          // A section that fails to load emits displayerror but never settles display()
+          function onFirstDisplayError(error) {
+            postFirstDisplayError(error);
+          }
+
+          rendition.on("displayerror", onFirstDisplayError);
           var displayed = rendition.display();
 
           displayed.then(function () {
-            var currentLocation = rendition.currentLocation();
+            if (!settleFirstDisplay()) return;
+            var currentLocation = readCurrentLocation();
 
             reactNativeWebview.postMessage(JSON.stringify({
               type: "onReady",
               totalLocations: book.locations.total,
               currentLocation: currentLocation,
-              progress: book.locations.percentageFromCfi(currentLocation.start.cfi),
+              progress: progressFromLocation(currentLocation),
             }));
-          });
+          }).catch(postFirstDisplayError);
 
           book
           .coverUrl()
@@ -854,8 +916,15 @@ export default `
       rendition.on("rendered", function (section, view) {
         reactNativeWebview.postMessage(JSON.stringify({
           type: 'onRendered',
-          section: section,
-          currentSection: book.navigation.get(section.href),
+          // The Section object links back to the book, so posting it whole throws on a circular JSON.stringify
+          section: {
+            index: section.index,
+            href: section.href,
+            idref: section.idref,
+            cfiBase: section.cfiBase,
+            linear: section.linear,
+          },
+          currentSection: book.navigation.get(section.href) || null,
         }));
       });
 
