@@ -739,14 +739,22 @@ export default `
         }
       }
 
+      var MAX_DISPLAY_ERROR_REASON_LENGTH = 200;
+
       // epub.js rejects section loads with plain objects ({ message, status }) or an XHR ProgressEvent, not Errors
       function describeDisplayError(error) {
-        if (!error) return "unknown";
-        if (error.message) {
-          return error.status ? error.status + ": " + String(error.message) : String(error.message);
+        var reason;
+        if (!error) {
+          reason = "unknown";
+        } else if (error.message) {
+          reason = typeof error.status === "number" ? error.status + ": " + String(error.message) : String(error.message);
+        } else if (error.type) {
+          reason = "network " + String(error.type);
+        } else {
+          reason = String(error);
         }
-        if (error.type) return "network " + String(error.type);
-        return String(error);
+        // An HTTP rejection carries the whole responseText (often an HTML error page) as its message
+        return reason.length > MAX_DISPLAY_ERROR_REASON_LENGTH ? reason.slice(0, MAX_DISPLAY_ERROR_REASON_LENGTH) : reason;
       }
 
       function progressFromLocation(location) {
