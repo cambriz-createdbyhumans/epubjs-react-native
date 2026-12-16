@@ -249,6 +249,12 @@ export interface ReaderProps {
    */
   onDisplayError?: (reason: string) => void;
   /**
+   * Called when the book's file can't be downloaded or opened, so nothing of it loaded
+   * @param {string} reason
+   * @returns {void} void
+   */
+  onOpenFailed?: (reason: string) => void;
+  /**
    * Called when navigating to a location fails (invalid/non-existent target or render failure)
    * @param {string} reason
    * @param {string} target the href/CFI that failed to display
