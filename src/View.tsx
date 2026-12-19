@@ -30,6 +30,7 @@ export function View({
   onStarted = () => {},
   onReady = () => {},
   onDisplayError = () => {},
+  onOpenFailed = () => {},
   onGoToLocationError = () => {},
   onWebViewProcessTerminated,
   onResized = () => {},
@@ -270,6 +271,13 @@ export function View({
       }
 
       return onDisplayError(reason);
+    }
+
+    if (type === 'onOpenFailed') {
+      const { reason } = parsedEvent;
+      setIsRendering(false);
+
+      return onOpenFailed(reason);
     }
 
     if (type === 'onGoToLocationError') {

@@ -122,14 +122,19 @@ export default `
         alert('Failed load book');
       }
 
+      var openAs;
+      // Opened below instead of through ePub(file), whose open failure only emits openFailed and leaves book.ready pending forever
       if (type === 'epub') {
-        book = ePub(file, { openAs: 'epub' });
+        book = ePub({ openAs: 'epub' });
+        openAs = 'epub';
       } else if (type === 'opf') {
-        book = ePub(file, { openAs: 'opf' });
+        book = ePub({ openAs: 'opf' });
+        openAs = 'opf';
       } else if (type === 'binary') {
-        book = ePub(file, { openAs: 'binary' });
+        book = ePub({ openAs: 'binary' });
+        openAs = 'binary';
       } else if (type === 'base64') {
-        book = ePub(file, { encoding: "base64" });
+        book = ePub({ encoding: "base64" });
       } else {
         alert('Missing file type');
       }
@@ -164,6 +169,15 @@ export default `
       });
      const reactNativeWebview = window.ReactNativeWebView !== undefined && window.ReactNativeWebView!== null ? window.ReactNativeWebView: window;
       reactNativeWebview.postMessage(JSON.stringify({ type: "onStarted" }));
+
+      if (file) {
+        book.open(file, openAs).catch(function (error) {
+          reactNativeWebview.postMessage(JSON.stringify({
+            type: "onOpenFailed",
+            reason: describeDisplayError(error)
+          }));
+        });
+      }
 
       function flatten(chapters) {
         return [].concat.apply([], chapters.map((chapter) => [].concat.apply([chapter], flatten(chapter.subitems))));
